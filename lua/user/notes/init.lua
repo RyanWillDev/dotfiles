@@ -399,7 +399,7 @@ local function zk_picker(args, prompt_title)
     note_map[display] = note
   end
 
-  -- Define default action separately so ctrl-a can reuse it
+  -- Define default action separately so ctrl-y can reuse it
   local default_action = function(selected)
     if #selected == 0 then return end
 
@@ -470,10 +470,11 @@ local function zk_picker(args, prompt_title)
           end
         end
       end,
-      ['ctrl-a'] = function()
-        -- Pass all entries to the default action
-        default_action(entries)
-      end,
+      -- Marked notes, or all filtered notes when none are marked
+      ['ctrl-y'] = {
+        fn = default_action,
+        prefix = require('user.plugins.fzf').select_all_if_none,
+      },
     },
     winopts = {
       height = 0.85,
