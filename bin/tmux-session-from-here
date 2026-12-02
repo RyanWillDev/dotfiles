@@ -16,7 +16,7 @@ dir=$( {
   find ~/scratchpad     -mindepth 1 -maxdepth 1 -type d 2>/dev/null | _filter | _sortlen
   find ~/Research       -mindepth 1 -maxdepth 1 -type d 2>/dev/null | _filter | _sortlen
   find ~                -mindepth 1 -maxdepth 2 -type d 2>/dev/null | _filter | _sortlen
-} | awk '!seen[$0]++' | fzf --prompt="New session: " --no-sort)
+} | awk '!seen[$0]++' | fzf --prompt="New session: " --scheme=path)
 [ -z "$dir" ] && exit 0
 
 name=$(cd "$dir" && basename "$(git rev-parse --show-toplevel 2>/dev/null || pwd)")
