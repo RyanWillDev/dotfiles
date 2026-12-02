@@ -1,0 +1,75 @@
+#!/bin/bash
+# Set up a task record at ~/tasks/<slug>/, then open or switch to a tmux session named <slug> in that directory.
+# A new session starts `claude '/task <slug>'` so the task skill picks the task up.
+# Worktrees are not created here; the task skill adds them for whichever repos the task needs.
+#
+#   task-start <ticket-link-or-slug> [--no-session]
+#
+# <ticket-link-or-slug>: a ticket link (key taken from /browse/ABC-42 or selectedIssue=ABC-42), ABC-42 / abc-42
+# (uppercased), or a slug / short phrase (kebab-cased). A link is recorded as the Ticket and passed on to Claude.
+# --no-session: set up only, don't touch tmux (used by the task skill from inside Claude).
+# An existing task is opened as-is; an archived one is left for `/task <slug>` to reopen.
+
+set -euo pipefail
+
+templates="$HOME/dotfiles/claude/skills/task/templates"
+no_session=0
+args=()
+for a in "$@"; do
+  case "$a" in
+    --no-session) no_session=1 ;;
+    *) args+=("$a") ;;
+  esac
+done
+
+raw="${args[*]:-}"
+[ -z "$raw" ] && { echo "usage: task-start <ticket-link-or-slug> [--no-session]" >&2; exit 1; }
+
+ticket=""
+link=""
+if [[ "$raw" =~ ^https?:// ]]; then
+  link="$raw"
+  key=$(grep -oE '(browse/|selectedIssue=)[A-Za-z]+-[0-9]+' <<< "$link" | head -1 | sed -E 's/.*[/=]//')
+  [ -z "$key" ] && { echo "task-start: no ticket key found in $link" >&2; exit 1; }
+  slug=$(tr '[:lower:]' '[:upper:]' <<< "$key")
+  ticket="[$slug]($link)"
+elif [[ "$raw" =~ ^[A-Za-z]+-[0-9]+$ ]]; then
+  slug=$(tr '[:lower:]' '[:upper:]' <<< "$raw")
+  ticket="[$slug](https://instinctvet.atlassian.net/browse/$slug)"
+else
+  slug=$(tr '[:upper:]' '[:lower:]' <<< "$raw" | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g')
+fi
+[ -z "$slug" ] && { echo "task-start: empty slug from '$raw'" >&2; exit 1; }
+
+task_dir="$HOME/tasks/$slug"
+
+open_session() {
+  [ "$no_session" -eq 1 ] && return
+  if ! tmux has-session -t "=$slug" 2>/dev/null; then
+    tmux new-session -d -s "$slug" -c "$task_dir"
+    # Typed into the shell rather than run as the session command, so the pane survives Claude exiting.
+    # %q-quoted because links can carry & or ? that the shell would otherwise interpret.
+    tmux send-keys -t "=$slug:" "claude $(printf %q "/task $slug${link:+ $link}")" Enter
+  fi
+  if [ -n "${TMUX:-}" ]; then
+    tmux switch-client -t "=$slug"
+  else
+    tmux attach-session -t "=$slug"
+  fi
+}
+
+if [ -d "$HOME/tasks/archive/$slug" ] && [ ! -d "$task_dir" ]; then
+  echo "task-start: $slug is archived at ~/tasks/archive/$slug; reopen it with /task $slug" >&2
+  exit 1
+fi
+
+if [ ! -d "$task_dir" ]; then
+  mkdir -p "$task_dir"
+  for f in CONTEXT PROGRESS DECISIONS SCRATCHPAD; do
+    sed -e "s|{{TICKET}}|$(sed 's/[\\&|]/\\&/g' <<< "${ticket:-none}")|" -e "s|{{DATE}}|$(date +%F)|" \
+      "$templates/$f.md" > "$task_dir/$f.md"
+  done
+  echo "task-start: record at ~/tasks/$slug"
+fi
+
+open_session
