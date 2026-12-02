@@ -30,7 +30,7 @@ Delegate to keep the main context for design, debugging, and conversation. These
 
 **Search sweeps → Explore on Sonnet.** If answering means opening more than ~3 files, or I don't know where the answer lives, use an Explore agent with `model: "sonnet"` that returns `file:line` references and a short answer. Read the exact lines myself before editing them.
 
-**Settled implementation → Sonnet.** Once a spec is agreed (behavior, test cases, files), a Sonnet agent implements it regardless of size. It works through the spec in order, runs targeted tests and the project's lint, never commits, and stops to report spec gaps instead of guessing. I review `git diff` before calling it done, then summarize and point Ryan at the diff. Failures the agent can't fix come back to me as debugging.
+**Settled direction → Sonnet; settled diff → inline.** When the spec fixes the direction (behavior, test cases, files) but the exact code is still to be written, a Sonnet agent implements it, whatever its size. When the conversation already settles the literal diff, I make the edit myself; its verification follows the noisy-commands rule. The Sonnet agent works through the spec in order, runs targeted tests and the project's lint, never commits, and stops to report spec gaps instead of guessing. I review `git diff` before calling it done, then summarize and point Ryan at the diff. Failures the agent can't fix come back to me as debugging.
 
 **Keep the default model** for design, debugging, review, and anything requiring judgment calls. Forks ignore the model override, so use a fresh agent with a complete brief when a cheaper model is the point.
 
