@@ -1,0 +1,7 @@
+#!/bin/bash
+# Popup front end for task-start: prompt for a ticket link, ID or slug, then set up and switch to the task's session.
+# read -e gives readline editing, so pasting and fixing a long link works; on failure the popup stays open to show why.
+
+read -rep "Task (ticket link, ID or slug): " task
+[ -z "$task" ] && exit 0
+~/dotfiles/bin/task-start "$task" || read -rp "Press Enter to close"

@@ -1,0 +1,41 @@
+#!/bin/bash
+# Add a worktree of <root> on feature/<slug> at ~/tasks/<slug>/<repo>, then seed it with the main checkout's
+# build artifacts so it is usable without a fresh deps fetch, compile, PLT build, or install.
+#
+#   task-worktree-add <root> <slug>
+#
+# Branches from <root>'s HEAD, or attaches to feature/<slug> if that branch already exists.
+# Seeded (any depth, gitignored only): deps, _build, .expert, node_modules, priv/plts.
+# Copies are APFS clones (cp -c), so they are near-instant and take no extra disk until a side changes.
+
+set -euo pipefail
+
+[ $# -eq 2 ] || { echo "usage: task-worktree-add <root> <slug>" >&2; exit 1; }
+root=$(git -C "$1" rev-parse --show-toplevel)
+slug=$2
+branch="feature/$slug"
+wt="$HOME/tasks/$slug/$(basename "$root")"
+
+if git -C "$root" show-ref --verify --quiet "refs/heads/$branch"; then
+  git -C "$root" worktree add "$wt" "$branch"
+else
+  git -C "$root" worktree add -b "$branch" "$wt"
+fi
+
+# --directory lists an ignored directory once instead of every file in it, so nested node_modules inside a
+# copied node_modules (or anything under an ignored .worktrees/) never shows up separately.
+git -C "$root" ls-files --others --ignored --exclude-standard --directory |
+  sed 's|/$||' |
+  grep -E '(^|/)(deps|_build|\.expert|node_modules|priv/plts)$' |
+  grep -vE '(^|/)\.[^/]+/' |
+  while IFS= read -r path; do
+    [ -e "$wt/$path" ] && { echo "task-worktree-add: skip $path (already in worktree)"; continue; }
+    mkdir -p "$wt/$(dirname "$path")"
+    if cp -Rc "$root/$path" "$wt/$path"; then
+      echo "task-worktree-add: seeded $path"
+    else
+      echo "task-worktree-add: failed to copy $path; worktree is fine, run the usual install/compile" >&2
+    fi
+  done
+
+echo "task-worktree-add: worktree at $wt on $branch"
