@@ -5,6 +5,10 @@
     {
       "files": ".prettierrc",
       "options": { "parser": "json" }
+    },
+    {
+      "files": "*.md",
+      "options": { "tabWidth": 4 }
     }
   ],
   "printWidth": 120
