@@ -1,0 +1,4 @@
+interface:
+  display_name: "Commit Story"
+  short_description: "Organize and verify a branch's commits"
+  default_prompt: "Use $commit-story to organize this branch for review."

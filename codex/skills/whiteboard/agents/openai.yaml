@@ -1,0 +1,6 @@
+interface:
+  display_name: "Whiteboard"
+  short_description: "Pair on a local Excalidraw canvas"
+  default_prompt: "Use $whiteboard to sketch an idea together."
+policy:
+  allow_implicit_invocation: false

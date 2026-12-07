@@ -7,9 +7,11 @@ description: "Verify a factual claim with an independent sub-agent. Use when ass
 
 ## Mode
 
-**Explicit** (`/validate-claim <claim>`): Present source options below, confirm choice, then launch.
+**Explicit** (`$validate-claim <claim>`): Present source options below, confirm choice, then verify.
 
-**Autonomous**: Pick the best strategy, note the choice, launch immediately.
+**Autonomous**: Pick the best strategy, note the choice, and verify immediately.
+
+Use an independent agent when delegation is available and authorized. Otherwise verify directly using the same evidence and verdict format.
 
 ## Source options (explicit mode)
 
