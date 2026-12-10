@@ -1,12 +1,12 @@
 ---
 name: task
-description: Start work on a new task or ticket by creating an isolated git worktree, feature branch, and task record; finish a task (remove its worktree, archive its record); or list ongoing tasks. Invoke on /task, when the user says to start/begin/finish/wrap up a ticket, feature, or task, or asks what tasks are in progress/ongoing/active.
+description: Start work on a new task or ticket by creating an isolated git worktree, feature branch, and task record; finish a task (remove its worktree, archive its record); or list ongoing tasks. Invoke on /task, when the user says to start/begin/finish/wrap up a ticket, feature, or task, or asks what tasks are in progress/ongoing/active. Also runs the planning stages /task structure, /task outline and /task plan (design structure, pull request outline, implementation plan for the current task) and /task design (regenerates DESIGN.md).
 hooks:
   UserPromptSubmit:
     - hooks:
         - type: command
           command: |
-            jq -n '{hookSpecificOutput:{hookEventName:"UserPromptSubmit",additionalContext:"If this session is working on a task from the task skill, make any record edits before writing any reply text. Update CONTEXT.md, PROGRESS.md, or DECISIONS.md in ~/tasks/<slug>/ only for what this turn settles (decisions, status changes, confirmed facts); unsettled findings and open questions go in SCRATCHPAD.md as resume notes. If nothing needs updating, or no task is in progress, just reply."}}'
+            jq -n '{hookSpecificOutput:{hookEventName:"UserPromptSubmit",additionalContext:"If this session is working on a task from the task skill, make any record edits before writing any reply text. Update CONTEXT.md, PROGRESS.md, or DECISIONS.md in ~/tasks/<slug>/ only for what this turn settles (decisions, status changes, confirmed facts); unsettled findings and open questions go in SCRATCHPAD.md as resume notes, except that a draft STRUCTURE.md, OUTLINE.md, or PLAN.md may hold unsettled content. If nothing needs updating, or no task is in progress, just reply."}}'
 ---
 
 # Task
@@ -37,12 +37,24 @@ The record splits by audience:
   - **`CONTEXT.md`** — what the task is: ticket summary, key files, links, constraints, and —
     when the problem isn't already obvious from the ticket — a problem statement (see
     `solution-design-practice`). Read this first to get oriented.
-  - **`PROGRESS.md`** — a todo list: what's done, what's current, what's next. Completed items stay, never deleted — it's the record of how the task moved, not just its state.
+  - **`PROGRESS.md`** — a todo list: what's done, what's current, what's next, at the phase level. Once a plan is approved, step-level status lives in `PLAN.md`. Completed items stay, never deleted — it's the record of how the task moved, not just its state.
   - **`DECISIONS.md`** — an append-only decision log: what was decided and why, in the style of a lightweight ADR. Never edit or delete a past entry; if a decision is reversed, add a new entry that says so.
   - **`GLOSSARY.md`** (optional, ad hoc) — not one of the four created at setup. Add it later,
     directly in `~/tasks/<slug>/`, only once the task's vocabulary is actually ambiguous enough
     to need it (see `solution-design-practice`). One definition per term, in one place; no
     fixed template. Fix or drop an entry the moment it stops fitting rather than let it go stale.
+
+  The planning stages (see Planning stages) add more files to the record:
+
+  - **`STRUCTURE.md`, `OUTLINE.md`, `PLAN.md`** — one per stage,
+    each starting with its heading and a `**Status:** draft` or `**Status:** approved` field.
+    They describe current understanding and are edited in place.
+    A stage file in `draft` status may hold unsettled content,
+    an exception to the rule that unsettled material goes in `SCRATCHPAD.md`.
+    Open questions and leads not yet reflected in the draft still go in `SCRATCHPAD.md`.
+  - **`DESIGN.md`** — a generated, human-friendly view of what's being built and why; see `references/stages.md`.
+  - **`CONTEXT.md`** also gains `## Desired End State` and `## Out of Scope` sections,
+    added by the structure stage when its rounds settle them.
 
   A subtask with real weight of its own gets its own `CONTEXT.md`/`DECISIONS.md` under
   `subtasks/<slug>/` (see Maintaining, below) — so reviewing one piece of the plan doesn't
@@ -128,17 +140,48 @@ the `/task` invocation in this conversation. If a session resumes without it, ru
 each repo the task needs has a worktree on `feature/<slug>` (new or reattached) at `~/tasks/<slug>/<repo>`, recorded in `CONTEXT.md`;
 and the user has been told where they are.
 
+Each planning stage is complete when its stage file exists with `**Status:** approved`,
+a DECISIONS.md entry points at it, `DESIGN.md` has been regenerated, and its PROGRESS.md item is in Done.
+Structure additionally requires `## Desired End State` and `## Out of Scope` in `CONTEXT.md`.
+Plan additionally requires one Todo item per phase in PROGRESS.md, each linking to its section in `PLAN.md`.
+`/task design` is complete when `DESIGN.md` has been rewritten from the current sources.
+
 ## Maintaining the record after setup
 
 This is the task's memory — not the assistant's. Every session working on this task, including this one, keeps it current:
 
 - **CONTEXT.md** — update whenever a new fact worth resuming from surfaces: a file that turned out to matter, a constraint discovered mid-task, a linked ticket. Edit in place; it describes current understanding, not history.
-- **PROGRESS.md** — move items between Todo / Current / Done as work actually moves. Never delete a Done entry. When a Todo or Current item turns out to have real steps, break it into subtasks: nested `- [ ]` lines under it, added as soon as the breakdown is known rather than after the fact. Check off each subtask independently as it's done; the parent only moves to Done once every subtask under it is checked. PROGRESS.md stays the one place to see status for all of them — that doesn't change.
+- **PROGRESS.md** — move items between Todo / Current / Done as work actually moves. Never delete a Done entry. When a Todo or Current item turns out to have real steps, break it into subtasks: nested `- [ ]` lines under it, added as soon as the breakdown is known rather than after the fact. Check off each subtask independently as it's done; the parent only moves to Done once every subtask under it is checked. PROGRESS.md stays the one place to see status at the phase level; once a plan is approved, step-level status is in PLAN.md (see Planning stages).
 - **Subtask docs** — when a subtask accumulates enough of its own context or decisions that burying them in the parent's `CONTEXT.md`/`DECISIONS.md` would make either harder to review, give it `subtasks/<subtask-slug>/CONTEXT.md` and `DECISIONS.md` (same format and rules as the parent's, scoped to just that subtask) and link them from its PROGRESS.md line. Most subtasks don't need this — it's for the ones with real weight, so a person picking up just that piece can read its own docs instead of the whole task's.
 - **DECISIONS.md** — append a new entry the moment a real decision gets made (a choice between approaches, a tradeoff accepted, a constraint that shaped the plan) — not for routine steps that only have one reasonable way to do them. For a decision weighty enough to warrant comparing multiple approaches side by side, build the matrix per `solution-design-practice` and fold it into the entry (template below) rather than skipping straight to a conclusion.
 - **SCRATCHPAD.md** — add to it whenever something surfaces that the next session would need to resume and that isn't settled enough for the other three: a check's result, a subagent's findings, a user clarification, a proposal on the table, a question opened, a lead to check later. Date each entry. This is not read for audit; the other three are. If something there turns out to matter for resuming or auditing the task, promote it into `CONTEXT.md`, `PROGRESS.md`, or `DECISIONS.md` — don't leave the audit trail depending on the scratchpad.
 - **Another repo** — if the task turns out to need a second repo, add its worktree with step 5's script as another sibling `~/tasks/<slug>/<repo>/`, and add a `Location`/`Worktree` pair for it to `CONTEXT.md`.
 - The record lives in `~/tasks/<slug>/` (moved to `~/tasks/archive/<slug>/` once finished), beside the worktrees rather than inside them, so it never pollutes a branch's diff and survives worktree removal. Open the files directly, no tooling required.
+
+## Planning stages
+
+Three stages take a task from idea to implementation plan, in this order: **structure**, **outline**, **plan**.
+`/task design` regenerates `DESIGN.md` from the record.
+Each runs on the task in this session (the slug is known from the `/task` invocation) and takes no path arguments,
+because inputs come from the record.
+If no task is active, say so and ask which one.
+Planning stages need a task record but not a ticket, repo, or worktree:
+a task can be a sandbox for ideas that should persist.
+
+Every subcommand below first loads [`references/stages.md`](references/stages.md)
+(shared conventions, approval, PLAN-to-PROGRESS sync, DESIGN.md generation), then its own reference.
+
+| Subcommand | Writes | Also load | Needs `approved` first |
+|---|---|---|---|
+| `/task structure` | `STRUCTURE.md` | [`structure.md`](references/structure.md), [`interview.md`](references/interview.md) | nothing |
+| `/task outline` | `OUTLINE.md` | [`outline.md`](references/outline.md), [`interview.md`](references/interview.md) | `STRUCTURE.md` |
+| `/task plan` | `PLAN.md` | [`plan.md`](references/plan.md) | `OUTLINE.md` |
+| `/task design` | `DESIGN.md` | nothing | nothing |
+
+If the prior stage file isn't `approved`, say so and stop.
+Starting a stage adds a Current item to PROGRESS.md.
+Once a plan is approved, cycle and step checkboxes live only in `PLAN.md`,
+so a progress question reads both files and answers at both granularities, e.g. "Phase 2 of 4, step 3 of 6".
 
 ## Finishing a task
 
@@ -157,7 +200,9 @@ On `/task done <slug>`, in order:
 
 ## Listing ongoing tasks
 
-`ls ~/tasks/` — one directory per active task, except `archive/`, which holds finished ones. For each active task, read `CONTEXT.md`'s Location and `PROGRESS.md`'s Current entry (and `CONTEXT.md`'s Summary if more detail helps), so the answer is one line per task — slug, Location, Current entry — not a bare list of directory names. List only active tasks unless the user asks about finished ones; then list `~/tasks/archive/` the same way, with each task's `Finished` date.
+`ls ~/tasks/` — one directory per active task, except `archive/`, which holds finished ones. For each active task, read `CONTEXT.md`'s Location and `PROGRESS.md`'s Current entry (and `CONTEXT.md`'s Summary if more detail helps), so the answer is one line per task — slug, Location, Current entry — not a bare list of directory names.
+For a task with an approved `PLAN.md`, read it too and give both granularities, as in Planning stages.
+List only active tasks unless the user asks about finished ones; then list `~/tasks/archive/` the same way, with each task's `Finished` date.
 
 ## Reference
 
