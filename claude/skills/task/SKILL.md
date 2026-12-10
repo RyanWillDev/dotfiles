@@ -6,7 +6,7 @@ hooks:
     - hooks:
         - type: command
           command: |
-            jq -n '{hookSpecificOutput:{hookEventName:"UserPromptSubmit",additionalContext:"If this session is working on a task from the task skill, make any record edits before writing any reply text. Update CONTEXT.md, PROGRESS.md, or DECISIONS.md in ~/tasks/<slug>/ only for what this turn settles (decisions, status changes, confirmed facts); open questions go in SCRATCHPAD.md. If nothing needs updating, or no task is in progress, just reply."}}'
+            jq -n '{hookSpecificOutput:{hookEventName:"UserPromptSubmit",additionalContext:"If this session is working on a task from the task skill, make any record edits before writing any reply text. Update CONTEXT.md, PROGRESS.md, or DECISIONS.md in ~/tasks/<slug>/ only for what this turn settles (decisions, status changes, confirmed facts); unsettled findings and open questions go in SCRATCHPAD.md as resume notes. If nothing needs updating, or no task is in progress, just reply."}}'
 ---
 
 # Task
@@ -32,8 +32,8 @@ clearly outside their scope.
 The record splits by audience:
 
 - **`CONTEXT.md`, `PROGRESS.md`, `DECISIONS.md`** — the audit trail. Write these plainly —
-  run drafts through `writing-for-humans` before saving. Never let raw reasoning, dead
-  ends, or working notes leak into them; that goes in `SCRATCHPAD.md` instead.
+  run drafts through `writing-for-humans` before saving. Unsettled findings and
+  open threads stay out of them until settled; those go in `SCRATCHPAD.md` instead.
   - **`CONTEXT.md`** — what the task is: ticket summary, key files, links, constraints, and —
     when the problem isn't already obvious from the ticket — a problem statement (see
     `solution-design-practice`). Read this first to get oriented.
@@ -52,9 +52,12 @@ The record splits by audience:
   architecture, flow, or the relationship between files or components more clearly than
   prose would (syntax in Reference) — it renders in most markdown viewers and still reads
   fine as plain text otherwise, no tool required, same as everything else in the record.
-- **`SCRATCHPAD.md`** — your working notes, for you. Whatever format is fastest to think
-  in — fragments, dense shorthand, half-formed hypotheses, dead ends. No `writing-for-humans`
-  pass, no obligation to be tidy or even correct. Don't move things out of it into the other
+- **`SCRATCHPAD.md`** — resume notes: a dense handoff written for the next agent session
+  picking up the task, optimized for it to load context cheaply. Shorthand is fine; no
+  `writing-for-humans` pass. Holds what isn't settled enough for the other three: findings
+  from checks and subagents, facts the user clarified, proposals under discussion, open
+  questions, leads not yet checked. Record what was found and what's still open, not how the
+  current session got there. Don't move things out of it into the other
   three unless they've become a real fact, a real decision, or a real status change.
 
 The user can also start a task without Claude: `prefix g` in tmux (or `~/dotfiles/bin/task-start <ticket-link-or-slug>`
@@ -108,7 +111,7 @@ the `/task` invocation in this conversation. If a session resumes without it, ru
    ```
    It creates `~/tasks/<slug>/<repo>` on `feature/<slug>`, branching from `<root>`'s current `HEAD`, or attaching to
    `feature/<slug>` if that branch already exists. It then seeds the worktree with APFS clones of `<root>`'s gitignored
-   `deps`, `_build`, `.expert`, `node_modules`, and `priv/plts` (at any depth), so the worktree skips the fresh fetch,
+   `deps`, `_build`, `.expert/build`, `node_modules`, and `priv/plts` (at any depth; never `.expert/indexes`, which is keyed by absolute path), so the worktree skips the fresh fetch,
    compile, PLT build, and install. The seed is a starting point, not a guarantee: if `<root>`'s artifacts don't match
    the branch's lockfile, the usual `mix deps.get` or package install still runs, just incrementally.
    If the script fails, report the error and stop rather than recreating its work by hand.
@@ -133,7 +136,7 @@ This is the task's memory — not the assistant's. Every session working on this
 - **PROGRESS.md** — move items between Todo / Current / Done as work actually moves. Never delete a Done entry. When a Todo or Current item turns out to have real steps, break it into subtasks: nested `- [ ]` lines under it, added as soon as the breakdown is known rather than after the fact. Check off each subtask independently as it's done; the parent only moves to Done once every subtask under it is checked. PROGRESS.md stays the one place to see status for all of them — that doesn't change.
 - **Subtask docs** — when a subtask accumulates enough of its own context or decisions that burying them in the parent's `CONTEXT.md`/`DECISIONS.md` would make either harder to review, give it `subtasks/<subtask-slug>/CONTEXT.md` and `DECISIONS.md` (same format and rules as the parent's, scoped to just that subtask) and link them from its PROGRESS.md line. Most subtasks don't need this — it's for the ones with real weight, so a person picking up just that piece can read its own docs instead of the whole task's.
 - **DECISIONS.md** — append a new entry the moment a real decision gets made (a choice between approaches, a tradeoff accepted, a constraint that shaped the plan) — not for routine steps that only have one reasonable way to do them. For a decision weighty enough to warrant comparing multiple approaches side by side, build the matrix per `solution-design-practice` and fold it into the entry (template below) rather than skipping straight to a conclusion.
-- **SCRATCHPAD.md** — write to it freely, any time thinking-out-loud helps: exploring an approach, working through why something broke, listing options before picking one. This is not read for audit; the other three are. If something there turns out to matter for resuming or auditing the task, promote it into `CONTEXT.md`, `PROGRESS.md`, or `DECISIONS.md` — don't leave the audit trail depending on the scratchpad.
+- **SCRATCHPAD.md** — add to it whenever something surfaces that the next session would need to resume and that isn't settled enough for the other three: a check's result, a subagent's findings, a user clarification, a proposal on the table, a question opened, a lead to check later. Date each entry. This is not read for audit; the other three are. If something there turns out to matter for resuming or auditing the task, promote it into `CONTEXT.md`, `PROGRESS.md`, or `DECISIONS.md` — don't leave the audit trail depending on the scratchpad.
 - **Another repo** — if the task turns out to need a second repo, add its worktree with step 5's script as another sibling `~/tasks/<slug>/<repo>/`, and add a `Location`/`Worktree` pair for it to `CONTEXT.md`.
 - The record lives in `~/tasks/<slug>/` (moved to `~/tasks/archive/<slug>/` once finished), beside the worktrees rather than inside them, so it never pollutes a branch's diff and survives worktree removal. Open the files directly, no tooling required.
 
@@ -191,7 +194,7 @@ A subtask with its own docs, linked from its line:
 Same rules and format as the parent's — `CONTEXT.md` and `DECISIONS.md` only, scoped to
 that subtask. Copy the parent's `templates/CONTEXT.md` and `templates/DECISIONS.md`, just
 narrower in scope. No `PROGRESS.md` or `SCRATCHPAD.md` here: status stays in the parent's
-`PROGRESS.md`, and scratch thinking stays in the parent's `SCRATCHPAD.md`, so there's still
+`PROGRESS.md`, and resume notes stay in the parent's `SCRATCHPAD.md`, so there's still
 exactly one place to check either.
 
 ### DECISIONS.md entries

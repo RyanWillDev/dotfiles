@@ -5,7 +5,9 @@
 #   task-worktree-add <root> <slug>
 #
 # Branches from <root>'s HEAD, or attaches to feature/<slug> if that branch already exists.
-# Seeded (any depth, gitignored only): deps, _build, .expert, node_modules, priv/plts.
+# Seeded (any depth, gitignored only): deps, _build, .expert/build, node_modules, priv/plts.
+# .expert/indexes is never copied: Expert keys index entries by absolute path, so a copy at the worktree path holds
+# only dead entries, and the re-index piles on top until index updates time out.
 # Copies are APFS clones (cp -c), so they are near-instant and take no extra disk until a side changes.
 
 set -euo pipefail
@@ -30,8 +32,13 @@ git -C "$root" ls-files --others --ignored --exclude-standard --directory |
   grep -vE '(^|/)\.[^/]+/' |
   while IFS= read -r path; do
     [ -e "$wt/$path" ] && { echo "task-worktree-add: skip $path (already in worktree)"; continue; }
-    mkdir -p "$wt/$(dirname "$path")"
-    if cp -Rc "$root/$path" "$wt/$path"; then
+    src="$root/$path" dst="$wt/$path"
+    if [ "$(basename "$path")" = .expert ]; then
+      [ -d "$src/build" ] || continue
+      src="$src/build" dst="$dst/build" path="$path/build"
+    fi
+    mkdir -p "$(dirname "$dst")"
+    if cp -Rc "$src" "$dst"; then
       echo "task-worktree-add: seeded $path"
     else
       echo "task-worktree-add: failed to copy $path; worktree is fine, run the usual install/compile" >&2
