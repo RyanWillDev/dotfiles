@@ -69,6 +69,18 @@ ln -s ~/dotfiles/claude/skills/expert-lsp/expert-shim ~/.local/bin/expert-shim
 ###
 `cp .gitconfig ~/.gitconfig`
 
+### Codex
+
+For a fresh setup, copy the Codex config into `~/.codex/`:
+
+```sh
+mkdir -p ~/.codex
+cp ~/dotfiles/codex/config.toml ~/.codex/config.toml
+```
+
+Copy rather than symlink, because Codex writes trusted project paths and other local state into its config.
+If you already have a config, merge in the settings you want instead of overwriting it.
+
 ## Requirements
 
 ### Neovim
