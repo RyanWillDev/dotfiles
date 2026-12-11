@@ -230,7 +230,7 @@ Codex's natural tendencies vs this project's preferences:
 | Piping queries to Repo                                    | Wrapping queries directly in Repo                      | style.md - Query Organization          |
 | `@impl true` on behaviour callbacks                       | `@impl BehaviourModule` for explicit attribution       | style.md - Behaviour Implementations   |
 | Banner/divider comments before describe blocks            | No dividers; describe blocks are self-documenting      | style.md - Section Dividers in Tests   |
-| Naming maps by value type (`patients`)                    | Name by key structure (`patients_by_pims_id`)          | style.md - Variable Naming             |
+| Naming maps by value type (`users`)                       | Name by key structure (`users_by_external_id`)         | style.md - Variable Naming             |
 | Multi-pass `map \|> reject \|> uniq` for unique sets      | Single-pass `Enum.reduce(MapSet.new(), ...)`           | style.md - Building Unique Collections |
 | Chained field access with upstream nil filtering          | `get_in` with `Access.key/1` for safe nested access    | style.md - Safe Nested Struct Access   |
 | Suppressing dialyzer warnings (ignore files, `@dialyzer`) | Trace cascading errors to root cause and fix the types | style.md - Dialyzer & Type Specs       |

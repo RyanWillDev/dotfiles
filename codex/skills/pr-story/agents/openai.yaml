@@ -1,0 +1,6 @@
+interface:
+  display_name: "PR Story"
+  short_description: "Plan and verify a stack of pull requests"
+  default_prompt: "Use $pr-story to prepare this branch as a stack of draft pull requests."
+policy:
+  allow_implicit_invocation: false

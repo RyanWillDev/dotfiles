@@ -1,0 +1,29 @@
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
+[notice.model_migrations]
+"gpt-5.3-codex" = "gpt-5.4"
+"gpt-5.4" = "gpt-5.5"
+"gpt-5.6-sol" = "gpt-6.2-sol"
+
+[tui]
+screen_reader_detection_done = true
+status_line = [
+  "model-with-reasoning",
+  "current-dir",
+  "thread-name",
+  "git-branch",
+  "pull-request-number",
+  "context-used",
+  "used-tokens",
+  "estimated-thread-cost",
+]
+status_line_use_colors = true
+vim_mode_default = true
+collapse_turn_details = true
+
+[tui.model_availability_nux]
+"gpt-5.5" = 1
+"gpt-6.1-sol" = 4
+
+[features]
+hooks = true

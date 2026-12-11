@@ -74,8 +74,8 @@
   - `Map.new/2` is more direct and communicates intent clearly
 
 - **Use the capture shorthand for simple key-value map building**
-  - ✅ `Map.new(patients, &{&1.pims_code, &1})`
-  - ❌ `Map.new(patients, fn p -> {p.pims_code, p} end)`
+  - ✅ `Map.new(users, &{&1.external_code, &1})`
+  - ❌ `Map.new(users, fn u -> {u.external_code, u} end)`
 
 ## Building Unique Collections
 - **Use `Enum.reduce` with `MapSet.new()` for single-pass unique collection building** instead of chaining `Enum.map |> Enum.reject |> Enum.uniq`

@@ -1,0 +1,4 @@
+interface:
+  display_name: "D2 Markdown"
+  short_description: "Render interactive D2 diagrams in Markdown"
+  default_prompt: "Use $d2-markdown to render interactive diagrams for this Markdown file."

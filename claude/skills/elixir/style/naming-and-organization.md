@@ -6,8 +6,8 @@
   - ❌ `e`
 
 - **Name maps and collections to communicate their key structure**, not just the value type
-  - ✅ `patients_by_pims_id` — tells the reader what the map is keyed by
-  - ❌ `patients` — tells the reader what the values are, but not how to look things up
+  - ✅ `users_by_external_id` — tells the reader what the map is keyed by
+  - ❌ `users` — tells the reader what the values are, but not how to look things up
   - Applies to any lookup map where the key is non-obvious from the value type alone
 
 ## Function Naming

@@ -1,0 +1,256 @@
+#!/usr/bin/env python3
+"""Render ```d2 fences in a markdown file to inline SVG, for previewers that allow raw HTML (peek.nvim).
+
+Usage: render-d2md SOURCE.md [OUTPUT.md]
+
+OUTPUT defaults to SOURCE with `.rendered.md` in place of `.md`.
+Each fence is piped through `d2 - -` and inlined as SVG (not <img>), so D2 links stay live.
+Links open in a new tab, so clicking one doesn't replace the preview.
+
+Each diagram sits in a map-style viewport, starting fitted to it (never past D2's natural size):
+  drag                       pan
+  two-finger scroll / wheel  pan
+  pinch, or ctrl/cmd+wheel   zoom around the pointer
+  double-click               zoom in (shift: out)
+  - / + / Fit buttons        zoom around the centre, or refit
+
+peek runs no <script> inserted into the page, but inline event-handler attributes do run, so the
+viewer is defined by an <img onerror> after each viewport and driven by on* attributes.
+
+D2 tooltips are native SVG <title> elements, which browsers show only after about a second.
+They are replaced with HTML tooltips that appear as soon as the node's tooltip icon is hovered,
+and stay at normal text size at every zoom. That needs CSS :has() (Chrome 105+, Safari 15.4+,
+Firefox 121+).
+"""
+
+import html
+import itertools
+import re
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+FENCE = re.compile(r"^```d2[ \t]*\n(.*?)^```[ \t]*$", re.S | re.M)
+TRANSLATE = re.compile(r"translate\(\s*([-\d.]+)[ ,]+([-\d.]+)\s*\)")
+ICON = 32  # D2's tooltip icon is 32x32 user units.
+
+SVG_NS = "http://www.w3.org/2000/svg"
+ET.register_namespace("", SVG_NS)
+ET.register_namespace("xlink", "http://www.w3.org/1999/xlink")
+
+CSS = (
+    ".d2-ctl{font:12px system-ui,sans-serif;margin-bottom:6px;user-select:none}"
+    ".d2-ctl button{min-width:26px;padding:1px 7px;margin-right:4px;border:1px solid #c8ccd4;"
+    "border-radius:4px;background:#f6f8fa;color:#24292f;cursor:pointer}"
+    ".d2-level{display:inline-block;min-width:40px;text-align:center;margin-right:4px}"
+    ".d2-hint{color:#8b949e;margin-left:8px}"
+    ".d2-view{position:relative;overflow:hidden;height:70vh;border:1px solid #d0d7de;border-radius:6px;"
+    "background:#fff;cursor:grab;touch-action:none;overscroll-behavior:contain}"
+    ".d2-view.dragging{cursor:grabbing}"
+    ".d2-canvas{position:absolute;left:0;top:0;width:100%}"
+    ".d2-canvas>svg{display:block;width:100%;height:auto}"
+    ".d2tip{display:none;position:absolute;z-index:10;pointer-events:none;margin-top:4px;"
+    "width:max-content;max-width:340px;padding:6px 9px;border-radius:5px;"
+    "background:#1f2430;color:#fff;font:13px/1.35 -apple-system,system-ui,sans-serif;"
+    "box-shadow:0 2px 8px rgba(0,0,0,.25)}"
+    ".d2tip.left{transform:translateX(-100%)}"
+)
+
+# Runs from an inline attribute, so: no double quotes, and it must be safe to run more than once.
+# Zoom changes the canvas width (not a CSS transform), so the SVG redraws crisply and the HTML
+# tooltips, positioned in percentages, keep their text size.
+NAV_JS = """
+window.D2Nav = window.D2Nav || {
+  st(v) { return v._d2 || (v._d2 = {s: 1, x: 0, y: 0}); },
+  view(el) { return el.closest('.d2-diagram').querySelector('.d2-view'); },
+  apply(v) {
+    const t = this.st(v), c = v.firstElementChild;
+    c.style.width = v.dataset.w * t.s + 'px';
+    c.style.left = t.x + 'px';
+    c.style.top = t.y + 'px';
+    v.closest('.d2-diagram').querySelector('.d2-level').textContent = Math.round(t.s * 100) + '%';
+  },
+  fit(v) {
+    const W = +v.dataset.w, H = +v.dataset.h, vw = v.clientWidth;
+    v.style.height = Math.min(innerHeight * 0.7, H * Math.min(1, vw / W) + 2) + 'px';
+    const vh = v.clientHeight, s = Math.min(1, vw / W, vh / H), t = this.st(v);
+    t.s = s; t.x = (vw - W * s) / 2; t.y = (vh - H * s) / 2;
+    this.apply(v);
+  },
+  zoomAt(v, k, cx, cy) {
+    const t = this.st(v), s = Math.min(4, Math.max(0.05, t.s * k));
+    k = s / t.s;
+    t.x = cx - (cx - t.x) * k; t.y = cy - (cy - t.y) * k; t.s = s;
+    this.apply(v);
+  },
+  zoomBy(el, k) { const v = this.view(el); this.zoomAt(v, k, v.clientWidth / 2, v.clientHeight / 2); },
+  wheel(e, v) {
+    e.preventDefault();
+    const r = v.getBoundingClientRect();
+    if (e.ctrlKey || e.metaKey) {
+      this.zoomAt(v, Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top);
+    } else {
+      const t = this.st(v); t.x -= e.deltaX; t.y -= e.deltaY; this.apply(v);
+    }
+  },
+  down(e, v) {
+    if (e.button !== 0) return;
+    const t = this.st(v);
+    t.drag = {x: e.clientX, y: e.clientY, ox: t.x, oy: t.y, moved: false, id: e.pointerId};
+  },
+  move(e, v) {
+    const t = this.st(v), d = t.drag;
+    if (!d) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (!d.moved && Math.hypot(dx, dy) < 4) return;
+    if (!d.moved) { d.moved = true; v.setPointerCapture(d.id); v.classList.add('dragging'); }
+    t.x = d.ox + dx; t.y = d.oy + dy;
+    this.apply(v);
+  },
+  up(e, v) {
+    const t = this.st(v);
+    if (t.drag && t.drag.moved) { t.dragged = true; setTimeout(() => { t.dragged = false; }, 0); }
+    t.drag = null;
+    v.classList.remove('dragging');
+  },
+  click(e, v) { if (this.st(v).dragged) { e.preventDefault(); e.stopPropagation(); } },
+  dbl(e, v) {
+    if (e.target.closest('a')) return;
+    const r = v.getBoundingClientRect();
+    this.zoomAt(v, e.shiftKey ? 0.5 : 2, e.clientX - r.left, e.clientY - r.top);
+  },
+};
+D2Nav.fit(this.previousElementSibling);
+"""
+
+
+def svg(tag: str) -> str:
+    return f"{{{SVG_NS}}}{tag}"
+
+
+def add_class(element: ET.Element, name: str) -> None:
+    element.set("class", f"{element.get('class', '')} {name}".strip())
+
+
+def view_box(element: ET.Element, parent: dict) -> tuple[float, float, float, float]:
+    """viewBox of the nearest enclosing <svg> that has one: min-x, min-y, width, height."""
+    while element in parent:
+        element = parent[element]
+        if element.tag == svg("svg") and element.get("viewBox"):
+            return tuple(float(v) for v in element.get("viewBox").split())
+    raise ValueError("tooltip icon outside any <svg viewBox>")
+
+
+def pct(value: float) -> str:
+    return f"{value * 100:.3f}%"
+
+
+def render_diagram(svg_text: str, tip_ids: "itertools.count[int]") -> str:
+    root = ET.fromstring(svg_text)
+    parent = {child: p for p in root.iter() for child in p}
+
+    # Tooltips: drop every <title>, remembering where D2 put each tooltip's icon.
+    icons = {}  # tooltip text -> (icon element, x, y)
+    for title in list(root.iter(svg("title"))):
+        owner = parent[title]
+        owner.remove(title)
+        text = title.text or ""
+        match = TRANSLATE.search(owner.get("transform", ""))
+        if "appendix-icon" in owner.get("class", "") and match:
+            icons.setdefault(text, (owner, float(match[1]), float(match[2])))
+
+    css = [CSS]
+    tips = []
+    for text, (icon, x, y) in icons.items():
+        n = next(tip_ids)
+        # Only the icon triggers it: on the node itself the tooltip would cover neighbouring
+        # nodes while the pointer crosses the diagram, hiding their links.
+        add_class(icon, f"d2tip-src-{n}")
+
+        # Positioned in percentages of the diagram, so it tracks the icon at every zoom level.
+        # Below the icon, opening toward the diagram's middle.
+        min_x, min_y, width, height = view_box(icon, parent)
+        left = (x - min_x) / width
+        right = (x + ICON - min_x) / width
+        top = (y + ICON - min_y) / height
+        opens_left = right > 0.5
+        tips.append(
+            f'<div class="d2tip d2tip-{n}{" left" if opens_left else ""}" '
+            f'style="left:{pct(right if opens_left else left)};top:{pct(top)}">{html.escape(text)}</div>'
+        )
+        css.append(f".d2-canvas:has(.d2tip-src-{n}:hover) .d2tip-{n}{{display:block}}")
+
+    _x, _y, natural_w, natural_h = root.get("viewBox").split()
+    handlers = " ".join(
+        f'{attr}="D2Nav.{fn}(event,this)"'
+        for attr, fn in [
+            ("onwheel", "wheel"),
+            ("onpointerdown", "down"),
+            ("onpointermove", "move"),
+            ("onpointerup", "up"),
+            ("onpointercancel", "up"),
+            ("onclick", "click"),
+            ("ondblclick", "dbl"),
+        ]
+    )
+    nav_js = html.escape(" ".join(NAV_JS.split()), quote=True)
+
+    return "\n".join(
+        [
+            '<div class="d2-diagram">',
+            f"<style>{''.join(css)}</style>",
+            '<div class="d2-ctl">'
+            '<button onclick="D2Nav.zoomBy(this,1/1.25)">−</button>'
+            '<span class="d2-level"></span>'
+            '<button onclick="D2Nav.zoomBy(this,1.25)">+</button>'
+            '<button onclick="D2Nav.fit(D2Nav.view(this))">Fit</button>'
+            '<span class="d2-hint">drag or scroll to pan · pinch or ⌘-scroll to zoom · double-click to zoom in</span>'
+            "</div>",
+            f'<div class="d2-view" data-w="{natural_w}" data-h="{natural_h}" {handlers}>',
+            '<div class="d2-canvas">',
+            ET.tostring(root, encoding="unicode"),
+            *tips,
+            "</div>",
+            "</div>",
+            # A data: URL that isn't an image fails at once, so onerror defines the viewer and fits
+            # the viewport just before it.
+            f'<img alt="" src="data:," style="display:none" onerror="{nav_js}">',
+            "</div>",
+        ]
+    )
+
+
+def render(source: str, tip_ids: "itertools.count[int]") -> str:
+    result = subprocess.run(
+        ["d2", "--pad", "16", "--layout", "elk", "-", "-"],
+        input=source,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        sys.exit(f"d2 failed:\n{result.stderr}\n--- source ---\n{source}")
+
+    out = render_diagram(re.sub(r"<\?xml[^>]*\?>", "", result.stdout), tip_ids)
+    # markdown-it ends a raw HTML block at the first blank line.
+    out = "\n".join(line for line in out.splitlines() if line.strip())
+    return out.replace("<a href=", '<a target="_blank" rel="noopener" href=')
+
+
+def main() -> None:
+    if len(sys.argv) not in (2, 3):
+        sys.exit(__doc__)
+
+    src = Path(sys.argv[1])
+    out = Path(sys.argv[2]) if len(sys.argv) == 3 else src.with_suffix(".rendered.md")
+
+    text = src.read_text()
+    tip_ids = itertools.count(1)
+    rendered = FENCE.sub(lambda m: render(m.group(1), tip_ids), text)
+    banner = f"<!-- Generated from {src.name} by render-d2md. Edit the source, not this file. -->\n\n"
+    out.write_text(banner + rendered)
+    print(f"{len(FENCE.findall(text))} diagram(s) -> {out}")
+
+
+if __name__ == "__main__":
+    main()

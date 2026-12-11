@@ -1,6 +1,6 @@
 #!/bin/bash
 # Claude Code status line: git branch/worktree, model name, context usage
-# progress bar, and total tokens in context.
+# progress bar, total tokens in context, and estimated session cost.
 
 input=$(cat)
 
@@ -11,6 +11,7 @@ model=$(echo "$input" | jq -r '.model.display_name')
 used_pct=$(echo "$input" | jq -r '.context_window.used_percentage // empty')
 total_input=$(echo "$input" | jq -r '.context_window.total_input_tokens // 0')
 total_output=$(echo "$input" | jq -r '.context_window.total_output_tokens // 0')
+cost_usd=$(echo "$input" | jq -r '.cost.total_cost_usd // 0')
 
 total_tokens=$((total_input + total_output))
 
@@ -57,5 +58,7 @@ while [ "$i" -lt "$filled" ]; do bar="${bar}#"; i=$((i + 1)); done
 i=0
 while [ "$i" -lt "$empty" ]; do bar="${bar}."; i=$((i + 1)); done
 
-printf "${dim}%s${reset} ${bar_color}[%s]${reset} %s%% ${dim}(%s tok)${reset}\n" \
-  "$model" "$bar" "$pct_display" "$formatted_tokens"
+cost_display=$(awk -v c="$cost_usd" 'BEGIN { printf "$%.2f", c }')
+
+printf "${dim}%s${reset} ${bar_color}[%s]${reset} %s%% ${dim}(%s tok)${reset} %s\n" \
+  "$model" "$bar" "$pct_display" "$formatted_tokens" "$cost_display"

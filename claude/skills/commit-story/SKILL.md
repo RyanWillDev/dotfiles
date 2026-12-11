@@ -1,6 +1,7 @@
 ---
 name: commit-story
-description: Turn a branch's commits and uncommitted changes into a reviewable story: tidy commits first, dependency order, every commit passing the project's checks. Before a PR leaves draft it rewrites the branch; once the PR is in review it adds review changes as new commits on top. Use whenever work gets committed: committing changes, splitting a diff into commits, cleaning up, squashing, or reordering branch history, getting a branch ready for review, or committing PR review fixes.
+description: Turn a branch's commits and uncommitted changes into a reviewable story of tidy, dependency-ordered commits that each pass the project's checks.
+disable-model-invocation: true
 allowed-tools: Bash(git commit:*), Bash(git reset:*), Bash(git branch:*), Bash(git add:*), Bash(git apply:*), Bash(git hash-object:*), Bash(git update-index:*), Bash(git checkout:*)
 ---
 
@@ -106,7 +107,8 @@ Commit any left-out changes last as a temporary `WIP: excluded` commit so the tr
 ### 5. Verify
 
 Delegate to a Haiku agent.
-Brief it with the commit SHAs (oldest first, excluding `WIP: excluded`), the check commands, and the branch name.
+Brief it with the SHAs to verify (every planned commit unless a calling skill passes a subset, oldest first,
+excluding `WIP: excluded`), the check commands, and the branch name.
 For each SHA it runs `git checkout --detach <sha>`, runs every check, and records each check's wall-clock time.
 It finishes with `git checkout <branch>`.
 It reports, per commit: pass or fail per check, the tool's summary line verbatim, failures (name, `file:line`, error;

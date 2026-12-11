@@ -1,6 +1,6 @@
 ---
 name: commit-story
-description: "Turn a branch's commits and uncommitted changes into a reviewable story: tidy commits first, dependency order, every commit passing the project's checks. Use when committing changes, splitting a diff, cleaning up or reordering branch history, preparing a branch for review, or committing PR review fixes."
+description: Turn a branch's commits and uncommitted changes into a reviewable story of tidy, dependency-ordered commits that each pass the project's checks.
 ---
 
 # Commit Story
@@ -105,8 +105,10 @@ Commit any left-out changes last as a temporary `WIP: excluded` commit so the tr
 
 ### 5. Verify
 
-Use an independent Codex agent when delegation is available and authorized. Give it the commit SHAs
-(oldest first, excluding `WIP: excluded`), check commands, and branch name. Otherwise run the same sequence directly.
+Verify every planned commit unless a calling skill supplies a subset.
+Use an independent Codex agent when delegation is available and authorized.
+Give it the selected SHAs (oldest first, excluding `WIP: excluded`), the check commands, and the branch name.
+Otherwise run the same sequence directly.
 For each SHA, run `git checkout --detach <sha>`, run every check, and record each check's wall-clock time.
 When finished, return with `git checkout <branch>`.
 Record per commit: pass or fail per check, the tool's summary line verbatim, failures (name, `file:line`, error;
@@ -115,7 +117,7 @@ max ~10), and timings.
 If a summary line's counts don't match the failures reported, rerun that check yourself.
 Once verification ends, undo the temporary commit with `git reset HEAD~1` if one exists.
 
-**Done when** every planned commit has a result for every check, and the branch is checked out again.
+**Done when** every selected commit has a result for every check, and the branch is checked out again.
 
 ### 6. Report or redo
 
