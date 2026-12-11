@@ -88,7 +88,7 @@ For any other argument, use the setup steps below to start or resume the task.
 1. **Derive the slug and branch name** from the invocation argument.
    - Ticket-shaped (`[A-Za-z]+-[0-9]+`, e.g. `abc-42`, `ABC-42`): uppercase it for the slug and branch — `ABC-42` — regardless of the case given.
    - Free-text description, no ticket: compress it to a short kebab-case slug, 2–4 words, that still reads as the task — not a full slugified sentence (e.g. "fix the bug where login redirects to the wrong page after SSO" → `fix-login-redirect`).
-   - Ticket link (alone, or after the slug as `task-start` passes it, e.g. `PIP-42 https://…/browse/PIP-42`): the key in the link is the ticket, uppercased as above. Use the link as the `CONTEXT.md` Ticket link and read the ticket (`jira-acli` for Jira) to fill in the Summary in step 4.
+   - Ticket link (alone, or after the slug as `task-start` passes it, e.g. `ABC-42 https://…/browse/ABC-42`): the key in the link is the ticket, uppercased as above. Use the link as the `CONTEXT.md` Ticket link and read the ticket (`jira-acli` for Jira) to fill in the Summary in step 4.
    - No argument: ask what the task is before continuing.
 
    Branch name is always `feature/<slug>`, in every repo the task touches.

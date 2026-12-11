@@ -8,6 +8,8 @@
 # <ticket-link-or-slug>: a ticket link (key taken from /browse/ABC-42 or selectedIssue=ABC-42), ABC-42 / abc-42
 # (uppercased), or a slug / short phrase (kebab-cased). A link is recorded as the Ticket and passed on to Claude.
 # --no-session: set up only, don't touch tmux (used by the task skill from inside Claude).
+# TICKET_TRACKER_URL: base a bare ticket key is appended to for the Ticket link (e.g. https://example.atlassian.net/browse);
+# unset, the Ticket is just the key.
 # An existing task is opened as-is; an archived one is left for `/task <slug>` to reopen.
 
 set -euo pipefail
@@ -35,7 +37,11 @@ if [[ "$raw" =~ ^https?:// ]]; then
   ticket="[$slug]($link)"
 elif [[ "$raw" =~ ^[A-Za-z]+-[0-9]+$ ]]; then
   slug=$(tr '[:lower:]' '[:upper:]' <<< "$raw")
-  ticket="[$slug](https://example.atlassian.net/browse/$slug)"
+  if [ -n "${TICKET_TRACKER_URL:-}" ]; then
+    ticket="[$slug](${TICKET_TRACKER_URL%/}/$slug)"
+  else
+    ticket="$slug"
+  fi
 else
   slug=$(tr '[:upper:]' '[:lower:]' <<< "$raw" | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g')
 fi

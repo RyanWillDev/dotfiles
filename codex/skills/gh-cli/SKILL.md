@@ -121,26 +121,38 @@ gh pr diff 123
 gh pr view 123 --comments
 ```
 
-**Create pull requests**
+### Create pull requests
+
+Use `<TICKET_ID>: <SUMMARY>` for every new PR title.
+Resolve the ticket ID from the request, the task record, the branch name, or the linked issue.
+If the ID is unclear, ask for it before opening the PR.
+Pass the approved title explicitly with `--title`.
+
 ```bash
-# Create PR interactively
-gh pr create
-
-# Create PR with title and body
-gh pr create --title "Fix bug" --body "This fixes the authentication bug"
-
-# Create PR and fill from commits
-gh pr create --fill
-
-# Create PR to specific branch
-gh pr create --base main --head feature-branch
-
-# Create draft PR
-gh pr create --draft
-
-# Create PR and open in browser
-gh pr create --web
+gh pr create --title "ABC-456: Fix authentication after token refresh" --body-file pr-body.md
+gh pr create --draft --base main --head feature/ABC-456 \
+  --title "ABC-456: Fix authentication after token refresh" --body-file pr-body.md
 ```
+
+### Open PRs for a stack
+
+After publish approval, push the local stack with `gh stack push`.
+For branches managed outside `gh-stack`, push the approved head branches with their own workflow.
+Use the same repository for pushing, opening PRs, and linking the stack.
+
+Work bottom to top.
+Use the stack's trunk as the bottom PR's base and the nearest unmerged branch below each subsequent head as its base.
+For each head, reuse the matching open PR if it already exists, including when resuming a partial publish.
+Otherwise open it with its approved title and body:
+
+```bash
+gh pr create --draft --head "$head" --base "$base" --title "$title" --body-file "$body_file"
+```
+
+Omit `--draft` when the approved plan calls for a PR ready for review.
+After each intended PR exists, run `gh stack link --base <trunk> <pr-url> <pr-url> ...` with existing PR URLs in stack order.
+A single PR needs no link step.
+Use the link result and `gh pr view` to verify the stack and the new PR titles.
 
 **Checkout pull requests**
 ```bash
@@ -494,7 +506,7 @@ gh api notifications
 
 3. **Create PR when ready**:
    ```bash
-   gh pr create --title "Implement feature from #456" --body "Closes #456"
+   gh pr create --title "#456: Add profile export" --body "Closes #456"
    ```
 
 4. **Reference the issue in PR** (automatically closes issue when merged)
