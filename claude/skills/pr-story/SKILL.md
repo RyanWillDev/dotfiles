@@ -43,7 +43,6 @@ Read `gh repo view --json squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllow
 
 **Title:** the PR title rule in CLAUDE.md, with the PR's outcome as the summary,
 so the stack's titles read as a table of contents.
-The task skill's outline stage drafts titles and descriptions to these rules, so this section is their single source.
 
 **Body:** use the repo's `.github/pull_request_template.md` as the frame when one exists, and fill these in:
 
@@ -68,20 +67,11 @@ Draft through `writing-for-humans`.
 Run commit-story step 1 with the base `git merge-base HEAD <default branch>`.
 Resolve the verification scope and the topic for branch names (`<topic>/<concern>`, unless the repo has a convention).
 
-Check for a task outline: when the repo root is a task worktree (`~/tasks/<slug>/<repo>`),
-read `~/tasks/<slug>/OUTLINE.md` if it exists and its status is `approved`.
-
-**Done when** commit-story step 1 is done, the verification scope and topic are recorded,
-and an approved outline has been found or ruled out.
+**Done when** commit-story step 1 is done and the verification scope and topic are recorded.
 
 ### 2. Plan
 
 Build commit-story's step 2 plan, then group its commits into PRs.
-With an approved outline, its phases are the PRs, in outline order, and their titles and descriptions are the starting
-drafts, revised only for what implementation changed.
-Assign commits to phases; don't regroup.
-If a commit spans two phases' concerns, a phase gets no commits, or the grouping breaks the Contiguous rule,
-present the mismatch and ask whether to split commits or reopen `OUTLINE.md`.
 For each PR, bottom first, present: branch name, title, outcome, commits, depends on, safe stopping point,
 verify commands, and the draft body.
 Also present the verification scope and how it was resolved.
