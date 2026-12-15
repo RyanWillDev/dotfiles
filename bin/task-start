@@ -1,13 +1,12 @@
 #!/bin/bash
 # Set up a task record at ~/tasks/<slug>/, then open or switch to a tmux session named <slug> in that directory.
-# A new session starts `claude '/task <slug>'` so the task skill picks the task up.
+# A new session starts the task skill in Claude by default or in the selected agent.
 # Worktrees are not created here; the task skill adds them for whichever repos the task needs.
 #
-#   task-start <ticket-link-or-slug> [--no-session]
+#   task-start <ticket-link-key-or-title> [--description TEXT] [--agent claude|codex] [--no-session]
 #
-# <ticket-link-or-slug>: a ticket link (key taken from /browse/ABC-42 or selectedIssue=ABC-42), ABC-42 / abc-42
-# (uppercased), or a slug / short phrase (kebab-cased). A link is recorded as the Ticket and passed on to Claude.
-# --no-session: set up only, don't touch tmux (used by the task skill from inside Claude).
+# A Jira link or key becomes an uppercased slug. A title becomes a kebab-case slug.
+# --no-session creates the record without opening tmux (used by the task skill).
 # TICKET_TRACKER_URL: base a bare ticket key is appended to for the Ticket link (e.g. https://example.atlassian.net/browse);
 # unset, the Ticket is just the key.
 # An existing task is opened as-is; an archived one is left for `/task <slug>` to reopen.
@@ -16,22 +15,48 @@ set -euo pipefail
 
 templates="$HOME/dotfiles/claude/skills/task/templates"
 no_session=0
+agent=""
+description=""
 args=()
-for a in "$@"; do
-  case "$a" in
+usage() {
+  echo "usage: task-start <ticket-link-key-or-title> [--description TEXT] [--agent claude|codex] [--no-session]" >&2
+  exit 1
+}
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
     --no-session) no_session=1 ;;
-    *) args+=("$a") ;;
+    --description)
+      [ "$#" -ge 2 ] || usage
+      description="$2"
+      shift
+      ;;
+    --agent)
+      case "${2:-}" in
+        claude|codex) agent="$2" ;;
+        *) usage ;;
+      esac
+      shift
+      ;;
+    --)
+      shift
+      args+=("$@")
+      break
+      ;;
+    *) args+=("$1") ;;
   esac
+  shift
 done
 
 raw="${args[*]:-}"
-[ -z "$raw" ] && { echo "usage: task-start <ticket-link-or-slug> [--no-session]" >&2; exit 1; }
+[ -n "$raw" ] || usage
 
 ticket=""
 link=""
+title="$raw"
 if [[ "$raw" =~ ^https?:// ]]; then
   link="$raw"
-  key=$(grep -oE '(browse/|selectedIssue=)[A-Za-z]+-[0-9]+' <<< "$link" | head -1 | sed -E 's/.*[/=]//')
+  key=$(grep -oE '(browse/|selectedIssue=)[A-Za-z]+-[0-9]+' <<< "$link" | sed -nE '1s/.*[/=]//p' || true)
   [ -z "$key" ] && { echo "task-start: no ticket key found in $link" >&2; exit 1; }
   slug=$(tr '[:lower:]' '[:upper:]' <<< "$key")
   ticket="[$slug]($link)"
@@ -50,12 +75,33 @@ fi
 task_dir="$HOME/tasks/$slug"
 
 open_session() {
-  [ "$no_session" -eq 1 ] && return
+  [ "$no_session" -eq 1 ] && return 0
+
+  local window="" prompt shell="${SHELL:-/bin/zsh}"
+  # Preserve the pane after the agent exits.
+  local launch='"$@"; exec "$0" -i'
+  case "${agent:-claude}" in
+    claude) prompt="/task $slug${link:+ $link}" ;;
+    codex) prompt="\$task $slug${link:+ $link}" ;;
+  esac
+  if [ -n "$description" ]; then
+    prompt+=$'\n\nTask description:\n'"$description"
+  fi
+
   if ! tmux has-session -t "=$slug" 2>/dev/null; then
-    tmux new-session -d -s "$slug" -c "$task_dir"
-    # Typed into the shell rather than run as the session command, so the pane survives Claude exiting.
-    # %q-quoted because links can carry & or ? that the shell would otherwise interpret.
-    tmux send-keys -t "=$slug:" "claude $(printf %q "/task $slug${link:+ $link}")" Enter
+    agent="${agent:-claude}"
+    tmux new-session -d -s "$slug" -n "$agent" -c "$task_dir" \
+      "$shell" -ic "$launch" "$shell" "$agent" "$prompt"
+  elif [ -n "$agent" ]; then
+    if [ -z "$description" ]; then
+      window=$(tmux list-windows -t "=$slug" -F '#{window_name} #{window_id}' |
+        awk -v agent="$agent" '$1 == agent { window = $2 } END { print window }')
+    fi
+    if [ -z "$window" ]; then
+      window=$(tmux new-window -d -P -F '#{window_id}' -t "=$slug:" -n "$agent" -c "$task_dir" \
+        "$shell" -ic "$launch" "$shell" "$agent" "$prompt")
+    fi
+    tmux select-window -t "$window"
   fi
   if [ -n "${TMUX:-}" ]; then
     tmux switch-client -t "=$slug"
@@ -70,11 +116,25 @@ if [ -d "$HOME/tasks/archive/$slug" ] && [ ! -d "$task_dir" ]; then
 fi
 
 if [ ! -d "$task_dir" ]; then
+  if [ -n "$ticket" ]; then
+    title="$slug"
+    if [ "$no_session" -eq 0 ] && command -v acli >/dev/null && command -v jq >/dev/null; then
+      if summary=$(acli jira workitem view "$slug" --fields summary --json 2>/dev/null |
+          jq -er '.fields.summary | strings | select(length > 0)' 2>/dev/null); then
+        title="$summary"
+      fi
+    fi
+  fi
   mkdir -p "$task_dir"
-  for f in CONTEXT PROGRESS DECISIONS SCRATCHPAD; do
-    sed -e "s|{{TICKET}}|$(sed 's/[\\&|]/\\&/g' <<< "${ticket:-none}")|" -e "s|{{DATE}}|$(date +%F)|" \
-      "$templates/$f.md" > "$task_dir/$f.md"
-  done
+  {
+    printf '# %s\n' "$title"
+    sed -e '1d' -e "s|{{TICKET}}|$(sed 's/[\\&|]/\\&/g' <<< "${ticket:-none}")|" \
+      -e "s|{{DATE}}|$(date +%F)|" "$templates/CONTEXT.md"
+    if [ -n "$description" ]; then
+      printf '\n## Description\n\n%s\n' "$description"
+    fi
+  } > "$task_dir/CONTEXT.md"
+  cp "$templates/PROGRESS.md" "$templates/DECISIONS.md" "$templates/SCRATCHPAD.md" "$task_dir/"
   echo "task-start: record at ~/tasks/$slug"
 fi
 

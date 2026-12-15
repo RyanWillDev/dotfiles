@@ -1,7 +1,16 @@
 #!/bin/bash
-# Popup front end for task-start: prompt for a ticket link, ID or slug, then set up and switch to the task's session.
-# read -e gives readline editing, so pasting and fixing a long link works; on failure the popup stays open to show why.
+# Collect task details with readline editing and keep the popup open on errors.
 
-read -rep "Task (ticket link, ID or slug): " task
+read -rep "Task title or Jira ticket (link or key): " task || exit 0
 [ -z "$task" ] && exit 0
-~/dotfiles/bin/task-start "$task" || read -rp "Press Enter to close"
+read -rep "Description (optional): " description || exit 0
+while true; do
+  read -rep "Agent [Claude/codex]: " agent || exit 0
+  case "$agent" in
+    ""|[Cc][Ll][Aa][Uu][Dd][Ee]) agent=claude; break ;;
+    [Cc][Oo][Dd][Ee][Xx]) agent=codex; break ;;
+    *) printf '%s\n' "Enter Claude or Codex." ;;
+  esac
+done
+~/dotfiles/bin/task-start --description "$description" --agent "$agent" -- "$task" ||
+  read -rp "Press Enter to close"

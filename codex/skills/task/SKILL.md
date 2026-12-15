@@ -1,6 +1,6 @@
 ---
 name: task
-description: "Start or resume an isolated task with a durable record and any needed Git worktrees. Use for `$task`, task status, or archival."
+description: "Start, resume, or finish work on a task, ticket, or feature using a durable record and any needed Git worktrees. Use for `$task`, requests to begin or wrap up work on a task, and lists or status of ongoing tasks."
 ---
 
 # Task
@@ -54,14 +54,17 @@ The record splits by audience:
   current session got there. Don't move things out of it into the other
   three unless they've become a real fact, a real decision, or a real status change.
 
-The tmux shortcut `prefix g` creates a task record and opens it in Claude.
+The tmux shortcut `prefix+t` accepts a task title or Jira ticket, an optional description, and a choice of Claude or Codex.
+It creates the record and opens the selected agent in the task's tmux session.
+For a new Jira task, the launcher uses the Jira summary as the title when available.
 To create the record from a shell for Codex, run `~/dotfiles/bin/task-start <ticket-link-or-slug> --no-session`,
 then invoke `$task <slug>` in Codex to fill in the record and add worktrees.
 
-Before the final reply on each task turn, record settled decisions, status changes, and confirmed facts in
+Before writing reply text on each task turn, record settled decisions, status changes, and confirmed facts in
 `CONTEXT.md`, `PROGRESS.md`, or `DECISIONS.md`.
 Keep open questions and unsettled findings in `SCRATCHPAD.md`.
 If there is nothing to record, reply directly.
+The Codex `UserPromptSubmit` hook repeats this reminder when configured and trusted.
 In a fresh session, invoke `$task <slug>` to pick up the record.
 
 ## Choose the action
@@ -75,6 +78,8 @@ For any other argument, use the setup steps below to start or resume the task.
 1. **Derive the slug and branch name** from the invocation argument.
    - Ticket-shaped (`[A-Za-z]+-[0-9]+`, e.g. `abc-42`, `ABC-42`): uppercase it for the slug and branch — `ABC-42` — regardless of the case given.
    - Free-text description, no ticket: compress it to a short kebab-case slug, 2–4 words, that still reads as the task — not a full slugified sentence (e.g. "fix the bug where login redirects to the wrong page after SSO" → `fix-login-redirect`).
+   - From the tmux popup: use the slug and optional ticket link on the first line as the task identifier.
+     Use any following task description as user context and preserve the description already recorded in `CONTEXT.md`.
    - Ticket link (alone, or after the slug as `task-start` passes it, e.g. `ABC-42 https://…/browse/ABC-42`): the key in the link is the ticket, uppercased as above. Use the link as the `CONTEXT.md` Ticket link and read the ticket (`jira-acli` for Jira) to fill in the Summary in step 4.
    - No argument: ask what the task is before continuing.
 
@@ -82,7 +87,7 @@ For any other argument, use the setup steps below to start or resume the task.
 
 2. **Check for a pre-existing task** at `~/tasks/<slug>/` or `~/tasks/archive/<slug>/`. Never overwrite existing record files.
    - **Archived:** reopen it first. If the shell is inside the archived record, `cd ~/tasks` before the move and `cd ~/tasks/<slug>` after it; `mv ~/tasks/archive/<slug> ~/tasks/<slug>`, add `**Reopened:** <date>` to the `CONTEXT.md` header fields, and add a "Task reopened" entry under Current in `PROGRESS.md`. Then treat it as active.
-   - **Active:** resume it instead of creating anything. For each `Worktree` in `CONTEXT.md` that isn't `none` and is missing, recreate it with step 5's script, which reattaches to `feature/<slug>` if the branch survived. If `CONTEXT.md`'s Summary is still the template placeholder (the user started the task with `prefix g`), continue from step 4; otherwise skip to step 6.
+   - **Active:** resume it instead of creating anything. For each `Worktree` in `CONTEXT.md` that isn't `none` and is missing, recreate it with step 5's script, which reattaches to `feature/<slug>` if the branch survived. If `CONTEXT.md`'s Summary is still the template placeholder (the user started the task with `prefix+t`), continue from step 4; otherwise skip to step 6.
 
 3. **Create the record** with the setup script:
    ```
@@ -93,6 +98,7 @@ For any other argument, use the setup steps below to start or resume the task.
    If it fails, report the error and stop rather than recreating its work by hand.
 
 4. **Fill in `CONTEXT.md`** from whatever is known now: the ticket summary or the user's own description under Summary, nothing invented.
+   For tasks started from tmux, use the record title and any supplied description when writing the Summary.
    Delete the Problem Statement section unless the task's problem isn't already clear from the ticket.
    `PROGRESS.md`, `DECISIONS.md`, and `SCRATCHPAD.md` stay as the script wrote them; don't invent a first decision or note.
 

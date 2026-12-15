@@ -1,0 +1,26 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "printf '%s\\n' 'If this thread is working on an active task from the task skill, make any record edits before writing reply text. Record only what this turn settles (decisions, status changes, or confirmed facts) in CONTEXT.md, PROGRESS.md, or DECISIONS.md under the active task directory. Keep unsettled findings and open questions in SCRATCHPAD.md. If there is no active task or nothing to record, reply directly.'"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$HOME/.codex/skills/instinct-db-access/hooks/check-destructive-psql.py\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

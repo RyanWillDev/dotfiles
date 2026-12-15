@@ -81,6 +81,15 @@ cp ~/dotfiles/codex/config.toml ~/.codex/config.toml
 Copy rather than symlink, because Codex writes trusted project paths and other local state into its config.
 If you already have a config, merge in the settings you want instead of overwriting it.
 
+Link the Task reminder to your Codex user configuration.
+
+```sh
+ln -s ~/dotfiles/codex/hooks.json ~/.codex/hooks.json
+```
+
+If you already have a hooks file, add the `UserPromptSubmit` handler to it.
+Open `/hooks` in the Codex CLI to review and trust the reminder.
+
 ## Requirements
 
 ### Neovim
