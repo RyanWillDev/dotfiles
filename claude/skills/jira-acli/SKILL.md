@@ -54,17 +54,26 @@ Skip either question when the user already stated the value (for a component, on
 
 ## Writing the description
 
-**Specify behavior, not implementation.** Let the Acceptance Criteria imply the code changes rather than walking through them. A good AC says what's true when the work is done ("a missing file is skipped and writes no log line"), not which functions to edit. Two kinds of detail are requirements even though they look like implementation:
+**Specify behavior, not implementation.** Let the Acceptance Criteria imply the code changes rather than walking through them. A good AC says what's true when the work is done ("a missing file is skipped and writes no log line"), not which functions to edit.
+
+**The ACs are the only place the desired outcome lives.** The Summary and Context describe the problem as it is today. A sentence saying what the fix is or what should happen ("the fix is to match X, and create Y when nothing matches") is an AC written as prose. Move it into the ACs and delete it from the prose.
+
+Two kinds of detail are requirements even though they look like implementation:
 - **Contracts other work depends on** (metric names and tags, API shapes, config keys). State them exactly in the ACs.
 - **Constraints the ACs don't rule out** ("keep the cache module; other callers use it"). Put them in Considerations.
 
 **Sections, in order** (ADF shapes in [ADF_REFERENCE.md](ADF_REFERENCE.md); load it before building a payload):
-1. **Summary:** one or two dense paragraphs stating the cause and its consequence. Ground claims in specific files, config, tickets and dates.
-2. **Context:** background, a design decision, or a domain rule the reader needs before the ACs make sense.
+1. **Summary:** one or two dense paragraphs stating the cause and its consequence, with no proposed fix. Ground claims in specific files, config, tickets and dates.
+2. **Context** (if any): facts about the current system that several ACs or Considerations depend on.
    - If it tells the reader what to do or know, use an h2 heading.
    - If it justifies the ticket (how a diagnosis was confirmed, why an approach is safe, evidence, cost analysis, alternatives), put it in a collapsed `expand` titled with the section name.
-3. **Acceptance Criteria** (h3): a numbered list of independently checkable items. Use nested lists for multi-part items.
+3. **Acceptance Criteria** (h2): a numbered list of independently checkable items. Use nested lists for multi-part items.
 4. **Considerations** (h2, if any): bullets covering tradeoffs, dependencies, constraints, scope boundaries, related tickets and docs. Anything that isn't a requirement goes here.
+
+**State each fact once.** Context explains how things work today; Considerations say what this ticket accepts, leaves out, or depends on.
+- A fact that only one item needs goes with that item as its reason ("not backfilled, because..."), not in Context.
+- Skip Context entirely when nothing is left for it after that.
+- Before sending, check every Considerations bullet against Context and the Summary. If it restates one of them, cut the repeat.
 5. **Agent Implementation Guide** (optional, a collapsed `expand` with that title): files and functions involved, code paths that go away, patterns to follow, tests to touch.
    - Include it only when an investigation already produced this context.
    - It must add no requirement the ACs don't already imply.

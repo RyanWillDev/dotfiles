@@ -188,7 +188,7 @@ The top-level `content` order for a full ticket (see SKILL.md, Writing the descr
 ```
 paragraph+                                   summary
 heading(2) + blocks | expand(title)          context, one per section
-heading(3) "Acceptance Criteria" + orderedList
+heading(2) "Acceptance Criteria" + orderedList
 heading(2) "Considerations" + bulletList     if any
 expand("Agent Implementation Guide")         optional
 heading(2) "Open Questions" + orderedList    if any
